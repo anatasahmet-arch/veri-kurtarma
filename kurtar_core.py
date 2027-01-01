@@ -74,14 +74,24 @@ def read_at(f, off, n):
     aligned = off - (off % SECTOR)
     skip = off - aligned
     f.seek(aligned)
-    want = n + skip
+    # Ham surucude okuma boyu da sektor katı olmali (yoksa Errno 22)
+    want = _align_up(n + skip)
     buf = bytearray()
     while len(buf) < want:
         part = f.read(want - len(buf))
         if not part:
             break
         buf += part
-    return bytes(buf[skip:])
+    return bytes(buf[skip:skip + n])
+
+
+_DRIVE_RE = re.compile(r"^[A-Za-z]:\\?$")
+
+
+def _is_folder(source):
+    """'C:' gibi surucu harfleri, cwd'ye bagli oldugu icin klasor sayilmaz."""
+    s = source.strip().strip('"')
+    return not _DRIVE_RE.match(s) and os.path.isdir(s)
 
 
 def _align_up(x):
@@ -92,9 +102,6 @@ def _is_within(path, base):
     p = os.path.normcase(os.path.abspath(path))
     b = os.path.normcase(os.path.abspath(base))
     return p == b or p.startswith(b.rstrip(os.sep) + os.sep)
-
-
-_DRIVE_RE = re.compile(r"^[A-Za-z]:\\?$")
 
 
 def _resolve_targets(source, out_dir):
@@ -353,7 +360,7 @@ def run_recovery(source, opts, progress=None, cancel=None):
     seen = set()   # NTFS ve carving ayni icerigi iki kez yazmasin
 
     if opts.ntfs:
-        if os.path.isdir(source):
+        if _is_folder(source):
             report.notes.append("NTFS taramasi sadece surucu veya disk imaji icin; atlandi.")
         else:
             import kurtar_ntfs

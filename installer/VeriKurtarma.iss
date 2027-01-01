@@ -37,4 +37,4 @@ Name: "{group}\{#MyAppName} kaldir"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExe}"; Description: "{#MyAppName} uygulamasini baslat"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExe}"; Description: "{#MyAppName} uygulamasini baslat"; Flags: nowait postinstall skipifsilent shellexec

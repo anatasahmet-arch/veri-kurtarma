@@ -146,6 +146,33 @@ class CarveTests(unittest.TestCase):
         # cikti klasoru tekrar taranmadi: hala tek jpg var
         self.assertEqual(len(self._recovered_bodies(out)), 1)
 
+    def test_raw_device_style_reads_are_sector_aligned(self):
+        """Ham surucu (\\\\.\\C:) gibi davran: hizasiz/sektor disi okuma Errno 22 verir."""
+        import io
+
+        class SectorOnly(io.BytesIO):
+            def seek(self, pos, whence=0):
+                if pos % core.SECTOR:
+                    raise OSError(22, "Invalid argument")
+                return super().seek(pos, whence)
+
+            def read(self, n=-1):
+                if n is None or n < 0 or n % core.SECTOR:
+                    raise OSError(22, "Invalid argument")
+                return super().read(n)
+
+        data = bytearray(3 * 1024 * 1024)
+        data[1_000_003:1_000_003 + len(make_jpg(3000))] = make_jpg(3000)
+        dev = SectorOnly(bytes(data))
+        found = core._carve_one(dev, 1_000_003, "jpg", 10 * 1024 * 1024)
+        self.assertIsNotNone(found)
+        self.assertEqual(found[1], "jpg")
+        self.assertEqual(len(core.read_at(dev, 1_000_003, 100)), 100)
+
+    def test_drive_letter_is_not_treated_as_folder(self):
+        self.assertFalse(core._is_folder("C:"))
+        self.assertFalse(core._is_folder("C:\\"))
+
     def test_cancel_stops_scan(self):
         import threading
         img = self._image([(10_000, make_jpg())])
